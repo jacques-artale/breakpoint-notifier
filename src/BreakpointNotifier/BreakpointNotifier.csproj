@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>BreakpointNotifier</AssemblyName>
+    <RootNamespace>BreakpointNotifier</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+    <UseCodebase>true</UseCodebase>
+    <IncludeAssemblyInVSIXContainer>true</IncludeAssemblyInVSIXContainer>
+    <IncludeDebugSymbolsInVSIXContainer>true</IncludeDebugSymbolsInVSIXContainer>
+    <IncludeDebugSymbolsInLocalVSIXDeployment>true</IncludeDebugSymbolsInLocalVSIXDeployment>
+    <CopyBuildOutputToOutputDirectory>true</CopyBuildOutputToOutputDirectory>
+    <FileManifest Condition="'$(FileManifest)' == ''">obj\$(Configuration)\$(TargetFramework)\files.json</FileManifest>
+    <TemplateFileManifest Condition="'$(TemplateFileManifest)' == ''">obj\$(Configuration)\$(TargetFramework)\templateFiles.json</TemplateFileManifest>
+    <CtoFileManifest Condition="'$(CtoFileManifest)' == ''">obj\$(Configuration)\$(TargetFramework)\ctoFiles.json</CtoFileManifest>
+    <TemplateOutputDirectory Condition="'$(TemplateOutputDirectory)' == ''">obj\$(Configuration)\$(TargetFramework)\</TemplateOutputDirectory>
+    <CreateTemplateManifestsCacheFile Condition="'$(CreateTemplateManifestsCacheFile)' == ''">obj\$(Configuration)\$(TargetFramework)\createTemplateManifests.cache</CreateTemplateManifestsCacheFile>
+    <StartAction>Program</StartAction>
+    <StartProgram>$(DevEnvDir)devenv.exe</StartProgram>
+    <StartArguments>/rootsuffix Exp /log</StartArguments>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <_VssdkTargetsPath Condition="Exists('$(PkgMicrosoft_VSSDK_BuildTools)\tools\vssdk\Microsoft.VsSDK.targets')">$(PkgMicrosoft_VSSDK_BuildTools)\tools\vssdk\Microsoft.VsSDK.targets</_VssdkTargetsPath>
+    <_VssdkTargetsPath Condition="'$(_VssdkTargetsPath)' == '' and Exists('$(NuGetPackageRoot)microsoft.vssdk.buildtools\17.14.2120\tools\vssdk\Microsoft.VsSDK.targets')">$(NuGetPackageRoot)microsoft.vssdk.buildtools\17.14.2120\tools\vssdk\Microsoft.VsSDK.targets</_VssdkTargetsPath>
+    <_VssdkTargetsPath Condition="'$(_VssdkTargetsPath)' == '' and Exists('$(UserProfile)\.nuget\packages\microsoft.vssdk.buildtools\17.14.2120\tools\vssdk\Microsoft.VsSDK.targets')">$(UserProfile)\.nuget\packages\microsoft.vssdk.buildtools\17.14.2120\tools\vssdk\Microsoft.VsSDK.targets</_VssdkTargetsPath>
+    <_VssdkTargetsPath Condition="'$(_VssdkTargetsPath)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\..\.nuget\packages\microsoft.vssdk.buildtools\17.14.2120\tools\vssdk\Microsoft.VsSDK.targets')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\.nuget\packages\microsoft.vssdk.buildtools\17.14.2120\tools\vssdk\Microsoft.VsSDK.targets'))</_VssdkTargetsPath>
+    <CustomAfterMicrosoftCommonTargets Condition="'$(_VssdkTargetsPath)' != ''">$(CustomAfterMicrosoftCommonTargets);$(_VssdkTargetsPath)</CustomAfterMicrosoftCommonTargets>
+    <DeployExtension Condition="'$(MSBuildRuntimeType)' == 'Core' and '$(DeployExtension)' == ''">false</DeployExtension>
+    <CreateVsixContainer Condition="'$(MSBuildRuntimeType)' == 'Core' and '$(CreateVsixContainer)' == ''">false</CreateVsixContainer>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.14.40265" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="17.14.2120" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="source.extension.vsixmanifest">
+      <SubType>Designer</SubType>
+    </None>
+  </ItemGroup>
+
+  <Target Name="BuildToastHost" BeforeTargets="Build;CopyToastHostArtifacts" Condition="'$(SkipToastHostBuild)' != 'true'">
+    <MSBuild Projects="..\BreakpointNotifier.ToastHost\BreakpointNotifier.ToastHost.csproj"
+             Targets="Build"
+             Properties="Configuration=$(Configuration)" />
+  </Target>
+
+  <Target Name="IncludeToastHostArtifactsInVsix"
+          BeforeTargets="GetVsixSourceItems"
+          DependsOnTargets="BuildToastHost"
+          Condition="'$(SkipToastHostBuild)' != 'true'">
+    <ItemGroup>
+      <_ToastHostFiles Include="..\BreakpointNotifier.ToastHost\bin\$(Configuration)\net8.0-windows10.0.19041.0\win-x64\**\*.*"
+                       Exclude="..\BreakpointNotifier.ToastHost\bin\$(Configuration)\net8.0-windows10.0.19041.0\win-x64\**\*.pdb" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <VSIXSourceItem Include="@(_ToastHostFiles)">
+        <VSIXSubPath>ToastHost\%(RecursiveDir)</VSIXSubPath>
+      </VSIXSourceItem>
+    </ItemGroup>
+  </Target>
+
+</Project>

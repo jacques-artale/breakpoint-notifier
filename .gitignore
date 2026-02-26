@@ -1,0 +1,31 @@
+# Build outputs
+bin/
+obj/
+
+# Visual Studio / IDE state
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local SDK/cache folders
+.dotnet/
+.nuget/
+.templateengine/
+
+# Package artifacts
+*.nupkg
+*.snupkg
+*.vsix
+
+# Build / diagnostic logs
+*.log
+*.err
+*.binlog
+
+# Local investigation artifacts
+pp.xml
+pp2.xml
+test-toast.ps1
+test-toast-vsid.ps1
