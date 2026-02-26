@@ -6,8 +6,8 @@
 
 - Breakpoint-only trigger filter (`dbgEventReasonBreakpoint`).
 - Native Windows toast notification via a Windows App SDK host process.
-- Global enable/disable setting at:
-  - `Tools > Options > Breakpoint Notifier > General`
+- Optional `Aggressive Mode` full-screen topmost alert window.
+- Global settings under `Tools > Options > Breakpoint Notifier > General`.
 
 ## Build
 
@@ -25,7 +25,8 @@
 
 - Start debugging the extension project (`F5`) to launch `devenv /rootsuffix Exp`.
 - Set a breakpoint in any debug target.
-- On breakpoint hit, a toast notification is displayed.
+- On breakpoint hit, a toast notification is displayed by default.
+- If `Aggressive Mode` is enabled, a full-screen topmost alert is shown instead.
 
 ## Notes
 

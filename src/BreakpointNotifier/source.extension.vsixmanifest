@@ -6,7 +6,7 @@
   <Metadata>
     <Identity
       Id="BreakpointNotifier.50be73d7-1b3f-4642-9a12-be0b49c4b6b4"
-      Version="1.0.4"
+      Version="1.0.5"
       Language="en-US"
       Publisher="BreakpointNotifier" />
     <DisplayName>Breakpoint Notifier</DisplayName>

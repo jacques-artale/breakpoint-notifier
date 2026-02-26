@@ -16,7 +16,8 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
 
     private readonly BreakpointNotifierPackage _package;
     private readonly DTE2 _dte;
-    private readonly IBreakNotificationService _breakNotificationService;
+    private readonly IBreakNotificationService _toastNotificationService;
+    private readonly IBreakNotificationService _aggressiveNotificationService;
     private readonly IVsActivityLog? _activityLog;
 
     private DebuggerEvents? _debuggerEvents;
@@ -26,12 +27,14 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
     public DebuggerMonitorService(
         BreakpointNotifierPackage package,
         DTE2 dte,
-        IBreakNotificationService breakNotificationService,
+        IBreakNotificationService toastNotificationService,
+        IBreakNotificationService aggressiveNotificationService,
         IVsActivityLog? activityLog)
     {
         _package = package ?? throw new ArgumentNullException(nameof(package));
         _dte = dte ?? throw new ArgumentNullException(nameof(dte));
-        _breakNotificationService = breakNotificationService ?? throw new ArgumentNullException(nameof(breakNotificationService));
+        _toastNotificationService = toastNotificationService ?? throw new ArgumentNullException(nameof(toastNotificationService));
+        _aggressiveNotificationService = aggressiveNotificationService ?? throw new ArgumentNullException(nameof(aggressiveNotificationService));
         _activityLog = activityLog;
     }
 
@@ -77,7 +80,8 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
             return;
         }
 
-        if (!IsNotificationEnabled())
+        GeneralOptions options = GetOptions();
+        if (!options.Enabled)
         {
             return;
         }
@@ -87,7 +91,13 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
             return;
         }
 
-        _breakNotificationService.NotifyBreakpointHit();
+        if (options.AggressiveMode)
+        {
+            _aggressiveNotificationService.NotifyBreakpointHit();
+            return;
+        }
+
+        _toastNotificationService.NotifyBreakpointHit();
     }
 
     internal static bool IsBreakpointReason(dbgEventReason reason)
@@ -95,19 +105,22 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
         return reason == dbgEventReason.dbgEventReasonBreakpoint;
     }
 
-    private bool IsNotificationEnabled()
+    private GeneralOptions GetOptions()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
         try
         {
-            GeneralOptions options = _package.GetGeneralOptions();
-            return options.Enabled;
+            return _package.GetGeneralOptions();
         }
         catch (Exception ex)
         {
-            LogError($"Failed to read extension options, defaulting to enabled: {ex.Message}");
-            return true;
+            LogError($"Failed to read extension options, defaulting to safe values: {ex.Message}");
+            return new GeneralOptions
+            {
+                Enabled = true,
+                AggressiveMode = false
+            };
         }
     }
 

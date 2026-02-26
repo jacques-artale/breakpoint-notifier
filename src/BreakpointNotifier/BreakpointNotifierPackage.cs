@@ -14,7 +14,7 @@ using Microsoft.VisualStudio.Shell.Interop;
 namespace BreakpointNotifier;
 
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
-[InstalledProductRegistration("Breakpoint Notifier", "Sends a Windows notification when breakpoints are hit.", "1.0.4")]
+[InstalledProductRegistration("Breakpoint Notifier", "Sends a Windows notification when breakpoints are hit.", "1.0.5")]
 [ProvideOptionPage(typeof(GeneralOptions), "Breakpoint Notifier", "General", 0, 0, true)]
 [ProvideBindingPath]
 [ProvideAutoLoad(UIContextGuids80.NoSolution, PackageAutoLoadFlags.BackgroundLoad)]
@@ -44,7 +44,8 @@ public sealed class BreakpointNotifierPackage : AsyncPackage
         }
 
         var toastService = new WindowsToastService(_activityLog);
-        _debuggerMonitorService = new DebuggerMonitorService(this, dte, toastService, _activityLog);
+        var aggressiveAlertService = new AggressiveAlertService(_activityLog);
+        _debuggerMonitorService = new DebuggerMonitorService(this, dte, toastService, aggressiveAlertService, _activityLog);
         try
         {
             _debuggerMonitorService.Start();
