@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.InteropServices;
+using System.Threading;
 using BreakpointNotifier.Diagnostics;
 using BreakpointNotifier.Options;
 using EnvDTE;
@@ -13,6 +15,9 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
 {
     private const string ActivityLogSource = nameof(BreakpointNotifier);
     private static readonly TimeSpan NotificationDebounceWindow = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan FocusPollInterval = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan FocusStealGraceWindow = TimeSpan.FromSeconds(2);
+    private static readonly uint CurrentProcessId = unchecked((uint)global::System.Diagnostics.Process.GetCurrentProcess().Id);
 
     private readonly BreakpointNotifierPackage _package;
     private readonly DTE2 _dte;
@@ -21,7 +26,9 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
     private readonly IVsActivityLog? _activityLog;
 
     private DebuggerEvents? _debuggerEvents;
+    private readonly Timer _focusPollTimer;
     private bool _isSubscribed;
+    private long _lastNonVsForegroundTicksUtc = DateTime.UtcNow.Ticks;
     private DateTimeOffset _lastNotificationAtUtc = DateTimeOffset.MinValue;
 
     public DebuggerMonitorService(
@@ -36,6 +43,7 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
         _toastNotificationService = toastNotificationService ?? throw new ArgumentNullException(nameof(toastNotificationService));
         _aggressiveNotificationService = aggressiveNotificationService ?? throw new ArgumentNullException(nameof(aggressiveNotificationService));
         _activityLog = activityLog;
+        _focusPollTimer = new Timer(UpdateFocusSnapshot, null, Timeout.Infinite, Timeout.Infinite);
     }
 
     public void Start()
@@ -48,6 +56,8 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
 
         _debuggerEvents = _dte.Events.DebuggerEvents;
         _debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
+        UpdateFocusSnapshot(null);
+        _focusPollTimer.Change((int)FocusPollInterval.TotalMilliseconds, (int)FocusPollInterval.TotalMilliseconds);
         _isSubscribed = true;
         LogInfo("Subscribed to debugger break mode events.");
     }
@@ -66,6 +76,7 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
             _debuggerEvents = null;
         }
 
+        _focusPollTimer.Change(Timeout.Infinite, Timeout.Infinite);
         _isSubscribed = false;
         LogInfo("Unsubscribed from debugger break mode events.");
     }
@@ -82,6 +93,12 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
 
         GeneralOptions options = GetOptions();
         if (!options.Enabled)
+        {
+            return;
+        }
+
+        bool isVisualStudioForeground = IsVisualStudioForeground();
+        if (isVisualStudioForeground && !WasVisualStudioRecentlyInBackground())
         {
             return;
         }
@@ -135,6 +152,46 @@ internal sealed class DebuggerMonitorService : IDebuggerMonitorService
 
         return isDebounced;
     }
+
+    private void UpdateFocusSnapshot(object? _)
+    {
+        if (!IsVisualStudioForeground())
+        {
+            Interlocked.Exchange(ref _lastNonVsForegroundTicksUtc, DateTime.UtcNow.Ticks);
+        }
+    }
+
+    private bool WasVisualStudioRecentlyInBackground()
+    {
+        long lastNonVsForegroundTicksUtc = Interlocked.Read(ref _lastNonVsForegroundTicksUtc);
+        var lastNonVsForegroundUtc = new DateTimeOffset(lastNonVsForegroundTicksUtc, TimeSpan.Zero);
+        return DateTimeOffset.UtcNow - lastNonVsForegroundUtc <= FocusStealGraceWindow;
+    }
+
+    private static bool IsVisualStudioForeground()
+    {
+        IntPtr foregroundWindow = GetForegroundWindow();
+        if (foregroundWindow == IntPtr.Zero)
+        {
+            // If focus cannot be determined, avoid suppressing notifications.
+            return false;
+        }
+
+        _ = GetWindowThreadProcessId(foregroundWindow, out uint foregroundProcessId);
+        if (foregroundProcessId == 0)
+        {
+            // If focus cannot be determined, avoid suppressing notifications.
+            return false;
+        }
+
+        return foregroundProcessId == CurrentProcessId;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     private void LogInfo(string message)
     {

@@ -14,7 +14,7 @@ using Microsoft.VisualStudio.Shell.Interop;
 namespace BreakpointNotifier;
 
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
-[InstalledProductRegistration("Breakpoint Notifier", "Sends a Windows notification when breakpoints are hit.", "1.0.5")]
+[InstalledProductRegistration("Breakpoint Notifier", "Sends a Windows notification when breakpoints are hit.", "1.0.6")]
 [ProvideOptionPage(typeof(GeneralOptions), "Breakpoint Notifier", "General", 0, 0, true)]
 [ProvideBindingPath]
 [ProvideAutoLoad(UIContextGuids80.NoSolution, PackageAutoLoadFlags.BackgroundLoad)]
